@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>명함 등록</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4d35e,#2b2410);--ink:light-dark(#1c1a14,#f7f1de);--panel:light-dark(#fff,#1b1811);--line:light-dark(#cfc8b4,#4d4632);--go:light-dark(#14473c,#8fd6bf);--goink:light-dark(#fff,#0d211b);--soft:light-dark(#5d5848,#bdb59d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:560px;margin:auto;padding:24px 16px 48px}
+h1{font-size:32px;line-height:1.1;margin:0 0 16px}
+h2{font-size:18px;margin:0 0 8px}
+section{background:var(--panel);border-radius:10px;padding:18px 16px;margin-bottom:14px}
+p{margin:0 0 10px}
+.s{color:var(--soft);font-size:14px}
+textarea,input{width:100%;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px}
+textarea{min-height:120px;resize:vertical}
+:focus-visible{outline:3px solid var(--go);outline-offset:1px}
+label{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:center;margin-bottom:8px}
+button{font:inherit;min-height:44px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;padding:8px 14px;cursor:pointer}
+button.go{width:100%;background:var(--go);color:var(--goink);border:0;font-weight:700;font-size:18px;min-height:54px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#msg{margin:10px 0 0;min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<h1>명함 등록</h1>
+<section>
+<h2>명함 스캔</h2>
+<p>아래 칸을 누르고 <b>텍스트 스캔</b>을 고른 뒤 명함을 비추세요. 안 보이면 <b>자동 완성</b> 안에 있습니다.</p>
+<textarea id="raw" aria-label="명함 글자" placeholder="여기를 눌러 스캔하거나 붙여넣기" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+<div class="row"><button id="clear">새 명함</button></div>
+</section>
+<section>
+<h2>확인하고 고치기</h2>
+<div id="fields"></div>
+<div id="restBox" hidden><p class="s">칸에 못 넣은 글자입니다. 넣을 칸을 먼저 누른 뒤 글자를 누르세요.</p><div class="row" id="rest"></div></div>
+</section>
+<button class="go" id="save">연락처 저장</button>
+<div class="row"><button id="save2">안 열리면 다른 방식으로 저장</button></div>
+<p id="msg" role="status"></p>
+<p class="s">명함 내용은 이 휴대폰 안에서만 처리되고 어디에도 전송되지 않습니다.</p>
+</main>
+<script src="parse.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const F=[['name','이름'],['company','회사'],['dept','부서'],['title','직책'],['mobile','휴대폰','tel'],['phone','사무실','tel'],['fax','팩스','tel'],['email','이메일','email'],['address','주소'],['url','홈페이지','url']];
+for(const [k,l,t] of F){
+  const lab=document.createElement('label'),i=document.createElement('input');
+  i.id='f-'+k;i.autocomplete='off';i.inputMode=t||'text';
+  lab.append(l,i);$('fields').append(lab);
+  i.addEventListener('focus',()=>last=i);
+}
+let last=null;
+function fill(){
+  const r=parseCard($('raw').value);
+  for(const [k] of F)$('f-'+k).value=r[k]||'';
+  $('rest').replaceChildren(...r.rest.map(t=>{
+    const b=document.createElement('button');b.textContent=t;
+    b.onclick=()=>{if(!last){$('msg').textContent='넣을 칸을 먼저 눌러 주세요.';return}
+      last.value=last.value?last.value+' '+t:t;b.remove();$('restBox').hidden=!$('rest').children.length};
+    return b}));
+  $('restBox').hidden=!r.rest.length;$('msg').textContent='';
+}
+$('raw').addEventListener('input',fill);
+$('clear').onclick=()=>{$('raw').value='';last=null;fill();scrollTo(0,0)};
+function save(asDownload){
+  const c={};for(const [k] of F)c[k]=$('f-'+k).value.trim();
+  if(!c.name&&!c.company){$('msg').textContent='이름이나 회사를 먼저 넣어 주세요.';return}
+  const u=URL.createObjectURL(new Blob([toVCard(c)],{type:'text/vcard;charset=utf-8'}));
+  const a=document.createElement('a');a.href=u;
+  if(asDownload)a.download=(c.name||c.company).replace(/[\\/:*?"<>|]/g,'')+'.vcf';
+  document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),60000);
+  $('msg').textContent='연락처 파일을 만들었습니다. 열리는 화면에서 저장을 마쳐 주세요.';
+}
+$('save').onclick=()=>save(true);
+$('save2').onclick=()=>save(false);
+}
+</script>
+</body>
+</html>
